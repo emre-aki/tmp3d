@@ -61,7 +61,7 @@ function TranspileTs (filepath, outputPath)
     const transpiledPath = path.join(outputPath, transpiledFilename);
     WriteFile(transpiledPath,
               transpileModule(ReadFile(filepath).toString(),
-                              tsConfig.compilerOptions).outputText);
+                              tsConfig).outputText);
     LogInfo(`Transpiled ${filepath}.`, LOG_OPTIONS);
 }
 
