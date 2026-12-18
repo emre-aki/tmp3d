@@ -15,7 +15,7 @@
 (function (): void
 {
     const screen = document.getElementById("canvas") as HTMLCanvasElement;
-    const ctx = screen.getContext("2d")!;
+    const ctx = screen.getContext("2d", { willReadFrequently: true })!;
 
     function R_FlushBuffer (buffer: ImageData): void
     {
