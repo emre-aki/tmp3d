@@ -18,8 +18,6 @@
         SCREEN_H,
      } = __import__G_Const();
 
-    const { M_LineVsLine2 } = __import__M_Collision();
-
     const {
         M_Clamp,
         M_FastSign,
@@ -32,6 +30,10 @@
         R_FlushBuffer,
         R_InitBuffer,
     } = __import__R_Screen();
+
+    /* 1-pixel padding, because we want pixel coverage at both endpoints */
+    const SCREEN_W_1 = SCREEN_W - 1;
+    const SCREEN_H_1 = SCREEN_H - 1;
 
     const N_PIXELS = SCREEN_W * SCREEN_H;
 
@@ -92,59 +94,64 @@
         }
     }
 
-    const SCREEN_BB_TL = Vec2(0, 0);
-    const SCREEN_BB_TR = Vec2(SCREEN_W, 0);
-    const SCREEN_BB_BR = Vec2(SCREEN_W, SCREEN_H);
-    const SCREEN_BB_BL = Vec2(0, SCREEN_H);
-
-    function
-    R_ClampLine
-    ( sx: number, sy: number,
-      dx: number, dy: number,
-      sClamped: vec2_t,
-      dClamped: vec2_t ): 1 | 0
+    function R_ClampLine (s: vec2_t, d: vec2_t): 1 | 0
     {
-        let nVerticesInside = 0;
-        const inside = Array<vec2_t>(2);
-        // start with the assumption that both endpoints (vertices) are within
-        // the bounds of the framebuffer
-        sClamped[0] = sx; sClamped[1] = sy; dClamped[0] = dx; dClamped[1] = dy;
-        /* if vertex `s` is already within the bounds of the framebuffer */
-        if (sClamped[0] >= 0 && sClamped[0] < SCREEN_W &&
-            sClamped[1] >= 0 && sClamped[1] < SCREEN_H)
-            inside[nVerticesInside++] = sClamped;
-        /* if vertex `d` is already within the bounds of the framebuffer */
-        if (dClamped[0] >= 0 && dClamped[0] < SCREEN_W &&
-            dClamped[1] >= 0 && dClamped[1] < SCREEN_H)
-            inside[nVerticesInside++] = dClamped;
-        // early return if both endpoints are indeed within the bounds of the
-        // framebuffer
-        if (nVerticesInside === 2) return 1;
-        /* test to see whether the line intersects with any one or two edges of
-         * the framebuffer
-         */
-        const s = Vec2(sx, sy);
-        const d = Vec2(dx, dy);
-        const top = Vec2(0, 0);
-        const right = Vec2(0, 0);
-        const bottom = Vec2(0, 0);
-        const left = Vec2(0, 0);
-        if (M_LineVsLine2(SCREEN_BB_TL, SCREEN_BB_TR, s, d, top, 1))
-            inside[nVerticesInside++] = top;
-        if (M_LineVsLine2(SCREEN_BB_TR, SCREEN_BB_BR, s, d, right, 1))
-            inside[nVerticesInside++] = right;
-        if (M_LineVsLine2(SCREEN_BB_BL, SCREEN_BB_BR, s, d, bottom, 1))
-            inside[nVerticesInside++] = bottom;
-        if (M_LineVsLine2(SCREEN_BB_TL, SCREEN_BB_BL, s, d, left, 1))
-            inside[nVerticesInside++] = left;
-        // exit with a value of `0` indicating the line lies completely outside
-        // the bounds of the framebuffer
-        if (nVerticesInside !== 2) return 0;
-        sClamped[0] = inside[0][0]; sClamped[1] = inside[0][1];
-        dClamped[0] = inside[1][0]; dClamped[1] = inside[1][1];
+        const [sx, sy] = s;
+        const [dx, dy] = d;
+        const deltaX = dx - sx;
+        const deltaY = dy - sy;
 
-        // exit with a value of `1` indicating the clamped line is contained
-        // within the bounds of the framebuffer
+        /* out-of-bounds check */
+        if (!((deltaX || 0 <= sx && dx < SCREEN_W) &&
+              (deltaY || 0 <= sy && dy < SCREEN_H)))
+            return 0;
+
+        const deltaX_ = 1 / deltaX;
+        const deltaY_ = 1 / deltaY;
+
+        let tx0 = 0;
+        let ty0 = 0;
+        let tx1 = 1;
+        let ty1 = 1;
+
+        if (deltaX)
+        {
+            if (deltaX < 0)
+            {
+                tx0 = (SCREEN_W_1 - sx) * deltaX_;
+                tx1 = -sx * deltaX_;
+            }
+            else
+            {
+                tx0 = -sx * deltaX_;
+                tx1 = (SCREEN_W_1 - sx) * deltaX_;
+            }
+        }
+
+        if (deltaY)
+        {
+            if (deltaY < 0)
+            {
+                ty0 = (SCREEN_H_1 - sy) * deltaY_;
+                ty1 = -sy * deltaY_;
+            }
+            else
+            {
+                ty0 = -sy * deltaY_;
+                ty1 = (SCREEN_H_1 - sy) * deltaY_;
+            }
+        }
+
+        const t0 = Math.max(0, tx0, ty0);
+        const t1 = Math.min(1, tx1, ty1);
+
+        if (t0 >= t1) return 0; // line lies completely outside the framebuffer
+
+        s[0] = t0 * deltaX + sx;
+        s[1] = t0 * deltaY + sy;
+        d[0] = t1 * deltaX + sx;
+        d[1] = t1 * deltaY + sy;
+
         return 1;
     }
 
@@ -216,8 +223,9 @@
         /* clip those portions of the line that extend beyond the bounds of the
          * framebuffer
          */
-        const sClamped = Vec2(0, 0), dClamped = Vec2(0, 0);
-        if (!R_ClampLine(sx, sy, dx, dy, sClamped, dClamped)) return;
+        const sClamped = Vec2(sx, sy);
+        const dClamped = Vec2(dx, dy);
+        if (!R_ClampLine(sClamped, dClamped)) return; // nothing to draw
         const cSX = Math.floor(sClamped[0]), cSY = Math.floor(sClamped[1]);
         const cDX = Math.floor(dClamped[0]), cDY = Math.floor(dClamped[1]);
         // early return if nothing to draw
@@ -249,8 +257,8 @@
         /* clip those portions of the line that extend beyond the bounds of the
          * framebuffer
          */
-        const sClamped = Vec2(0, 0), dClamped = Vec2(0, 0);
-        if (!R_ClampLine(sx, sy, dx, dy, sClamped, dClamped)) return;
+        const sClamped = Vec2(sx, sy), dClamped = Vec2(dx, dy);
+        if (!R_ClampLine(sClamped, dClamped)) return;
         const cSX = Math.floor(sClamped[0]), cSY = Math.floor(sClamped[1]);
         const cDX = Math.floor(dClamped[0]), cDY = Math.floor(dClamped[1]);
         // early return if nothing to draw
@@ -301,8 +309,8 @@
         /* clip those portions of the line that extend beyond the bounds of the
          * framebuffer
          */
-        const sClamped = Vec2(0, 0), dClamped = Vec2(0, 0);
-        if (!R_ClampLine(sx, sy, dx, dy, sClamped, dClamped)) return;
+        const sClamped = Vec2(sx, sy), dClamped = Vec2(dx, dy);
+        if (!R_ClampLine(sClamped, dClamped)) return;
         const cSX = Math.floor(sClamped[0]), cSY = Math.floor(sClamped[1]);
         const cDX = Math.floor(dClamped[0]), cDY = Math.floor(dClamped[1]);
         // early return if nothing to draw
@@ -323,7 +331,7 @@
         let traceVerticalY = cSY + (traceVerticalX - cSX) * slope;
         let traceHorizontalY = dirY > 0 ? cSY + 1 : cSY;
         let traceHorizontalX = cSX + (traceHorizontalY - cSY) * slopeInverse;
-        let advanceVertically;
+        let advanceVertically: 0 | 1;
         while (currentLength < lineLength)
         {
             R_FillRect(x, y, stroke, stroke, r, g, b, a);
