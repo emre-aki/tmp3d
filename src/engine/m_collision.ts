@@ -11,13 +11,9 @@
 (function (): void
 {
 
-    const {
-        M_Add2,
-        M_Cross2,
-        M_Scale2,
-        M_Sub2,
-        M_Vec2: Vec2,
-    } = __import__M_Vec2();
+    const { M_Falmeq } = __import__M_Math();
+
+    const { M_Cross2, M_Sub2 } = __import__M_Vec2();
 
     const {
         M_Add3,
@@ -26,27 +22,61 @@
         M_Sub3,
     } = __import__M_Vec3();
 
+    const M_IR_INTERSECTING    = 0x0 as const;
+    const M_IR_PARALLEL        = 0x1 as const;
+    const M_IR_DEGENERATE      = 0x2 as const;
+    const M_IR_NONINTERSECTING = 0x3 as const;
+
+    //
+    // M_LineVsLine2
+    // 2-D line intersection.
+    //
+    // A non-zero return value indicates
+    //   - 0x1: The lines are parallel to one another
+    //   - 0x2: The two lines are collinear
+    //   - 0x3: The line segments are not intersecting
+    //
     function
     M_LineVsLine2
-    ( ax: number, ay: number,
-      bx: number, by: number,
-      cx: number, cy: number,
-      dx: number, dy: number,
-      segment?: 1 ): vec2_t | undefined
+    ( a: vec2_t, b: vec2_t,
+      c: vec2_t, d: vec2_t,
+      out: vec2_t,
+      segment?: 1 ): M_IR
     {
-        const a = Vec2(ax, ay), b = Vec2(bx, by);
-        const c = Vec2(cx, cy), d = Vec2(dx, dy);
-        const s = M_Sub2(b, a), t = M_Sub2(d, c);
+        const u = M_Sub2(b, a), v = M_Sub2(d, c);
         const c_a = M_Sub2(c, a);
-        const denom = 1 / M_Cross2(s, t);
-        const X = M_Cross2(c_a, t) * denom;
+        const denom = M_Cross2(u, v);
+        const denom_ = 1 / denom;
+        const nonzeroDenom = !M_Falmeq(denom, 0);
+        const numerT = M_Cross2(c_a, v);
+        const t = numerT * denom_;
+
         if (segment)
         {
-            const Y = M_Cross2(c_a, s) * denom;
-            if (X < 0 || X > 1 || Y < 0 || Y > 1) return;
+            const numerQ = M_Cross2(c_a, u);
+            const nonzeroNumer = !(M_Falmeq(numerQ, 0) && M_Falmeq(numerT, 0));
+
+            if (!(nonzeroNumer || nonzeroDenom)) return M_IR_DEGENERATE;
+            if (!nonzeroDenom) return M_IR_PARALLEL;
+
+            const q = numerQ * denom_;
+
+            if (!(0 <= t && t <= 1 && 0 <= q && q <= 1))
+                return M_IR_NONINTERSECTING;
+
+            // TODO: might as well compare intersection points reconstructed
+            // through both `t` and `q` paths to reject" false positives caused
+            // by floating-point round-off errors
+        }
+        else if (!nonzeroDenom)
+        {
+            return M_IR_PARALLEL;
         }
 
-        return M_Add2(a, M_Scale2(s, X));
+        out[0] = t * u[0] + a[0];
+        out[1] = t * u[1] + a[1];
+
+        return M_IR_INTERSECTING;
     }
 
     function

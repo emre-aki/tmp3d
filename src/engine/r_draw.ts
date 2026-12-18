@@ -92,6 +92,11 @@
         }
     }
 
+    const SCREEN_BB_TL = Vec2(0, 0);
+    const SCREEN_BB_TR = Vec2(SCREEN_W, 0);
+    const SCREEN_BB_BR = Vec2(SCREEN_W, SCREEN_H);
+    const SCREEN_BB_BL = Vec2(0, SCREEN_H);
+
     function
     R_ClampLine
     ( sx: number, sy: number,
@@ -118,19 +123,19 @@
         /* test to see whether the line intersects with any one or two edges of
          * the framebuffer
          */
-        const top = M_LineVsLine2(0, 0, SCREEN_W, 0, sx, sy, dx, dy, 1);
-        const right = M_LineVsLine2(SCREEN_W, 0, SCREEN_W, SCREEN_H,
-                                    sx, sy, dx, dy, 1);
-        const bottom = M_LineVsLine2(0, SCREEN_H, SCREEN_W, SCREEN_H,
-                                     sx, sy, dx, dy, 1);
-        const left = M_LineVsLine2(0, 0, 0, SCREEN_H, sx, sy, dx, dy, 1);
-        if (top && !(isNaN(top[0]) || isNaN(top[1])))
+        const s = Vec2(sx, sy);
+        const d = Vec2(dx, dy);
+        const top = Vec2(0, 0);
+        const right = Vec2(0, 0);
+        const bottom = Vec2(0, 0);
+        const left = Vec2(0, 0);
+        if (M_LineVsLine2(SCREEN_BB_TL, SCREEN_BB_TR, s, d, top, 1))
             inside[nVerticesInside++] = top;
-        if (right && !(isNaN(right[0]) || isNaN(right[1])))
+        if (M_LineVsLine2(SCREEN_BB_TR, SCREEN_BB_BR, s, d, right, 1))
             inside[nVerticesInside++] = right;
-        if (bottom && !(isNaN(bottom[0]) || isNaN(bottom[1])))
+        if (M_LineVsLine2(SCREEN_BB_BL, SCREEN_BB_BR, s, d, bottom, 1))
             inside[nVerticesInside++] = bottom;
-        if (left && !(isNaN(left[0]) || isNaN(left[1])))
+        if (M_LineVsLine2(SCREEN_BB_TL, SCREEN_BB_BL, s, d, left, 1))
             inside[nVerticesInside++] = left;
         // exit with a value of `0` indicating the line lies completely outside
         // the bounds of the framebuffer

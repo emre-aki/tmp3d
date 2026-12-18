@@ -193,13 +193,22 @@ declare function __import__M_AABB3 (): __Mod__M_AABB3;
 //
 // engine/m_collision.ts
 //
+declare var M_IR_INTERSECTING   : 0x0;
+declare var M_IR_PARALLEL       : 0x1;
+declare var M_IR_DEGENERATE     : 0x2;
+declare var M_IR_NONINTERSECTING: 0x3;
+
+type M_IR = typeof M_IR_INTERSECTING |
+            typeof M_IR_PARALLEL     |
+            typeof M_IR_DEGENERATE   |
+            typeof M_IR_NONINTERSECTING;
+
 type __Mod__M_Collision = {
     M_LineVsLine2
-    ( ax: number, ay: number,
-      bx: number, by: number,
-      cx: number, cy: number,
-      dx: number, dy: number,
-      segment?: 1 ): vec2_t | undefined,
+    ( a: vec2_t, b: vec2_t,
+      c: vec2_t, d: vec2_t,
+      out: vec2_t,
+      segment?: 1 ): M_IR,
     M_TimeBeforePlaneCollision3
     ( lineSrc: vec3_t, lineDest: vec3_t,
       planeRef: vec3_t, planeNormal: vec3_t ): number | undefined,
@@ -279,6 +288,7 @@ type __Mod__M_Math = {
     M_Clamp (number: number, lower: number, upper: number): number,
     M_ToFixedDigits (number: number, nDigits: number): number,
     M_FastSign (number: number): number,
+    M_Falmeq (x: number, y: number, eps?: number): boolean,
 };
 
 declare function __import__M_Math (): __Mod__M_Math;

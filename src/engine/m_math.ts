@@ -13,6 +13,7 @@
     const PI_2 = Math.PI * 0.5;
     const TWO_PI = Math.PI * 2;
     const DEG_IN_RAD = 180 / Math.PI;
+    const M_EPS = 0.0009765625; // 2^-10
 
     function M_RadToDeg (radian: number): number
     {
@@ -36,8 +37,20 @@
         return (number >> 31) - (-number >> 31);
     }
 
+    function M_Falmeq (x: number, y: number, eps = M_EPS): boolean
+    {
+        return Math.abs(x - y) < eps;
+    }
+
     window.__import__M_Math = function ()
     {
-        return { PI_2, M_RadToDeg, M_Clamp, M_ToFixedDigits, M_FastSign };
+        return {
+            PI_2,
+            M_RadToDeg,
+            M_Clamp,
+            M_ToFixedDigits,
+            M_FastSign,
+            M_Falmeq
+        };
     };
 })();
