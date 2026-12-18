@@ -155,60 +155,6 @@
         return 1;
     }
 
-    function
-    R_Bresenham_HorizontalSweep
-    ( sx: number, sy: number,
-      dx: number, dy: number,
-      r: number, g: number, b: number, a: number,
-      stroke: number ): void
-    {
-        const deltaX = dx - sx, deltaY = dy - sy;
-        const dirY = M_FastSign(deltaY), strokeY = dirY * stroke;
-        // need to fix the signs in the formulae
-        const deltaYAbs = deltaY * dirY;
-        // the increment for Pk+1, if Pk < 0
-        const pIncrementForSameRow = deltaYAbs + deltaYAbs;
-        // the increment for Pk+1, if Pk >= 0
-        const pIncrementForNextRow = 0 - deltaX - deltaX;
-        // the initial value for the decision parameter, P0
-        const p0 = pIncrementForSameRow + pIncrementForNextRow + deltaX;
-        for (let x = sx, y = sy, pK = p0; x < dx; x += stroke)
-        {
-            R_FillRect(x, y, stroke, stroke, r, g, b, a);
-            const decision = ~(pK >> 31);
-            pK += pIncrementForSameRow;
-            pK += pIncrementForNextRow & decision;
-            y += strokeY & decision;
-        }
-    }
-
-    function
-    R_Bresenham_VerticalSweep
-    ( sx: number, sy: number,
-      dx: number, dy: number,
-      r: number, g: number, b: number, a: number,
-      stroke: number ): void
-    {
-        const deltaX = dx - sx, deltaY = dy - sy;
-        const dirX = M_FastSign(deltaX), strokeX = dirX * stroke;
-        // need to fix the signs in the formulae
-        const deltaXAbs = deltaX * dirX;
-        // the increment for Pk+1, if Pk < 0
-        const pIncrementForSameCol = deltaXAbs + deltaXAbs;
-        // the increment for Pk+1, if Pk >= 0
-        const pIncrementForNextCol = 0 - deltaY - deltaY;
-        // the initial value for the decision parameter, P0
-        const p0 = pIncrementForSameCol + pIncrementForNextCol + deltaY;
-        for (let x = sx, y = sy, pK = p0; y < dy; y += stroke)
-        {
-            R_FillRect(x, y, stroke, stroke, r, g, b, a);
-            const decision = ~(pK >> 31);
-            pK += pIncrementForSameCol;
-            pK += pIncrementForNextCol & decision;
-            x += strokeX & decision;
-        }
-    }
-
     //
     // R_DrawLine
     // Employs Bresenham's algorithm for drawing lines
@@ -223,23 +169,88 @@
         /* clip those portions of the line that extend beyond the bounds of the
          * framebuffer
          */
-        const sClamped = Vec2(sx, sy);
-        const dClamped = Vec2(dx, dy);
-        if (!R_ClampLine(sClamped, dClamped)) return; // nothing to draw
-        const cSX = Math.floor(sClamped[0]), cSY = Math.floor(sClamped[1]);
-        const cDX = Math.floor(dClamped[0]), cDY = Math.floor(dClamped[1]);
-        // early return if nothing to draw
-        if (cSX === cDX && cSY === cDY) return;
-        /* branch out based on the octant the line falls in */
-        const isVerticalSweep = Math.abs(cDX - cSX) < Math.abs(cDY - cSY);
-        if (isVerticalSweep && cDY > cSY) // should always grow in y-direction
-            R_Bresenham_VerticalSweep(cSX, cSY, cDX, cDY, r, g, b, a, stroke);
-        else if (isVerticalSweep)
-            R_Bresenham_VerticalSweep(cDX, cDY, cSX, cSY, r, g, b, a, stroke);
-        else if (cDX > cSX) // should always grow in x-direction
-            R_Bresenham_HorizontalSweep(cSX, cSY, cDX, cDY, r, g, b, a, stroke);
+        const s = Vec2(sx, sy);
+        const d = Vec2(dx, dy);
+
+        if (!R_ClampLine(s, d)) return; // nothing to draw
+
+        const x0 = Math.ceil(s[0] - 0.5);
+        const y0 = Math.ceil(s[1] - 0.5);
+        const x1 = Math.ceil(d[0] - 0.5);
+        const y1 = Math.ceil(d[1] - 0.5);
+
+        /* horizontal sweep -- move along x-axis */
+        if (Math.abs(y0 - y1) <= Math.abs(x0 - x1))
+        {
+            /* sort endpoints in ascending x to avoid sign
+             * juggling when setting up Bresenham parameters
+             */
+            const x0min = x0 <= x1;
+            s[0] = +(x0min) * x0 + +(!x0min) * x1;
+            s[1] = +(x0min) * y0 + +(!x0min) * y1;
+            d[0] = +(x0min) * x1 + +(!x0min) * x0;
+            d[1] = +(x0min) * y1 + +(!x0min) * y0;
+
+            const deltaX = d[0] - s[0];
+            const deltaY = d[1] - s[1];
+            const dirY = M_FastSign(deltaY);
+            const px = (deltaY + deltaY) * dirY;
+            const py = -deltaX - deltaX;
+            let p = px + py + deltaX;
+
+            // 1-pixel padding, because we want pixel coverage at both endpoints
+            const steps = (deltaX + 1) / stroke;
+            const strokeY = stroke * dirY;
+            let x = s[0];
+            let y = s[1];
+
+            for (let i = 0; i < steps; ++i)
+            {
+                const decision = ~(p >> 31); // p >= 0
+
+                R_FillRect(x, y, stroke, stroke, r, g, b, a);
+
+                p += px + (py & decision);
+                x += stroke;
+                y += strokeY & decision;
+            }
+        }
+        /* vertical sweep -- move along y-axis */
         else
-            R_Bresenham_HorizontalSweep(cDX, cDY, cSX, cSY, r, g, b, a, stroke);
+        {
+            /* sort endpoints in ascending y to avoid sign
+             * juggling when setting up Bresenham parameters
+             */
+            const y0min = y0 <= y1;
+            s[0] = +(y0min) * x0 + +(!y0min) * x1;
+            s[1] = +(y0min) * y0 + +(!y0min) * y1;
+            d[0] = +(y0min) * x1 + +(!y0min) * x0;
+            d[1] = +(y0min) * y1 + +(!y0min) * y0;
+
+            const deltaX = d[0] - s[0];
+            const deltaY = d[1] - s[1];
+            const dirX = M_FastSign(deltaX);
+            const px = -deltaY - deltaY;
+            const py = (deltaX + deltaX) * dirX;
+            let p = py + px + deltaY;
+
+            // 1-pixel padding, because we want pixel coverage at both endpoints
+            const steps = (deltaY + 1) / stroke;
+            const strokeX = stroke * dirX;
+            let x = s[0];
+            let y = s[1];
+
+            for (let i = 0; i < steps; ++i)
+            {
+                const decision = ~(p >> 31); // p >= 0
+
+                R_FillRect(x, y, stroke, stroke, r, g, b, a);
+
+                p += (px & decision) + py;
+                x += strokeX & decision;
+                y += stroke;
+            }
+        }
     }
 
     //
@@ -367,6 +378,7 @@
     // R_DrawCircle
     // Employs Bresenham's algorithm for drawing circles
     //
+    /* TODO: Avoid overdraw (refer to slerpgc's implementation) */
     function
     R_DrawCircle
     ( x: number, y: number,
@@ -380,7 +392,9 @@
         /* iterate through a single octant of the circle */
         while (cx >= cy)
         {
-            let rx0, rx1, ry; // endpoints of the current scanline
+            let rx0: number; //
+            let rx1: number; // current scanline endpoints
+            let ry: number;  //
             /* fill in a scanline that stretches over the 1st and 4th octants */
             rx0 = ox - cx; rx1 = ox + cx; ry = oy + cy;
             for (let rxi = rx0; rxi <= rx1; ++rxi)
