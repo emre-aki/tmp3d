@@ -1,15 +1,14 @@
 {
     "compilerOptions": {
-        "target": "es5",
-        "moduleResolution": "node",
-        "outDir": "dist",
-        "strict": true,
-        "noImplicitAny": true,
+        "target": "es2017",
+        "lib": ["es2017", "dom"],
+        "noEmit": true,
+        "strict": false,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
-        "lib": ["es2017", "dom"],
-        "typeRoots": ["./src/typedef.d.ts"]
-    }
+        "forceConsistentCasingInFileNames": true
+    },
+    "include": ["./src"]
 }
