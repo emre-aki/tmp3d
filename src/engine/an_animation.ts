@@ -64,7 +64,7 @@
       shouldEnd?: (animationIndex: number) => boolean,
       cleanUp?: () => void ): string
     {
-        const id = AN_GenerateAnimationId(arguments.callee.caller.name);
+        const id = AN_GenerateAnimationId(onFrame.name);
         const animationIndex = new Uint32Array(1);
         const args = { animationIndex, id, onFrame, shouldEnd, cleanUp };
         runningAnimations[id] = setInterval(AN_OnFrame, interval, args);
@@ -79,7 +79,7 @@
       shouldEnd?: (animationIndex: number) => boolean,
       cleanUp?: () => void ): string
     {
-        const id = AN_GenerateAnimationId(arguments.callee.caller.name, 1);
+        const id = AN_GenerateAnimationId(onFrame.name, 1);
         const animationIndex = new Uint32Array(1);
         const args = { animationIndex, id, onFrame, shouldEnd, cleanUp };
         const boundOnFrame = AN_OnFrame.bind(undefined, args);
